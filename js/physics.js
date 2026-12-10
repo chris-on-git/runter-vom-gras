@@ -632,7 +632,8 @@
     state.status = 'dying';
     state.failTimer = 0;
     const isLawnViolation = !evalResult.hitObstacle && !evalResult.hitGoal;
-    state.failDuration = isLawnViolation ? 0.98 : 0.48;
+    // Snappy arcade fail timings (<1s total restart loop) while keeping the policeman gag crisp
+    state.failDuration = isLawnViolation ? 0.54 : 0.32;
 
     state.failInfo = {
       x,
@@ -646,10 +647,10 @@
       const pm = state.policeman;
       const d = dist(pm.x, pm.y, x, y);
       // If policeman is off-screen far back, start his sprint just outside the visible viewport
-      if (d > 340) {
+      if (d > 280) {
         const entryAngle = Math.PI + (Math.random() - 0.5) * 1.1;
-        pm.x = x + Math.cos(entryAngle) * 320;
-        pm.y = y + Math.sin(entryAngle) * 260;
+        pm.x = x + Math.cos(entryAngle) * 260;
+        pm.y = y + Math.sin(entryAngle) * 200;
       }
       pm.targetX = x + 44;
       pm.targetY = y - 10;
@@ -712,7 +713,7 @@
         const dx = pm.targetX - pm.x;
         const dy = pm.targetY - pm.y;
         const d = Math.hypot(dx, dy);
-        const sprintSpeed = 880;
+        const sprintSpeed = 1280;
         pm.runPhase += 44 * dt;
         pm.dustAccum += dt;
         if (pm.dustAccum >= 0.045) {
@@ -764,8 +765,9 @@
     const p = state.player;
     p.squash = Math.max(0, p.squash - dt * 5.2);
 
+    // Smooth asymptotic speed increase up to +2.40 rad/s (max ~7.15 rad/s) matching API anti-cheat ceiling
     const speedBonus = state.level.isEndless
-      ? clamp(state.scoreMeters / 160, 0, 0.85)
+      ? 2.4 * (1 - Math.exp(-state.scoreMeters / 220))
       : 0;
     const angularSpeed = state.level.baseAngularSpeed + speedBonus;
 

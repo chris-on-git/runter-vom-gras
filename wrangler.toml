@@ -1,0 +1,14 @@
+# Cloudflare Pages configuration for "Runter vom Gras!"
+# Keeping [[d1_databases]] commented ensures existing GitHub -> Cloudflare Pages
+# automatic deployments do NOT break before you bind your D1 database in the Dashboard
+# (or paste your real database_id below).
+name = "runter-vom-gras"
+pages_build_output_dir = "."
+compatibility_date = "2025-11-01"
+
+# Option A (Dashboard): Bind "DB" directly in Cloudflare Dashboard -> Pages -> Settings -> Bindings.
+# Option B (Wrangler): Uncomment below and insert the UUID from `npx wrangler d1 create runter-vom-gras-db`:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "runter-vom-gras-db"
+# database_id = "DEINE-D1-DATABASE-ID"

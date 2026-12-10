@@ -7,6 +7,7 @@
   const Levels = DrehGame.Levels;
   const Physics = DrehGame.Physics;
   const Renderer = DrehGame.Renderer;
+  const Leaderboard = DrehGame.Leaderboard;
 
   const SAVE_KEY = 'drehschritt_progress_v1';
 
@@ -54,12 +55,33 @@
   const winStepsVal = document.getElementById('win-steps-val');
   const winTimeVal = document.getElementById('win-time-val');
   const menuEndlessBest = document.getElementById('menu-endless-best');
+  const menuMainView = document.getElementById('menu-main-view');
+  const menuLevelsView = document.getElementById('menu-levels-view');
+  const btnPlayEndless = document.getElementById('btn-play-endless');
+  const btnOpenLevels = document.getElementById('btn-open-levels');
+  const btnCloseLevels = document.getElementById('btn-close-levels');
+  const menuNameInput = document.getElementById('menu-name-input');
+  const menuLbStatus = document.getElementById('menu-lb-status');
+  const menuLbList = document.getElementById('menu-lb-list');
+
+  const failStatsGrid = document.getElementById('fail-stats-grid');
+  const failBestBox = document.getElementById('fail-best-box');
+  const failBestVal = document.getElementById('fail-best-val');
+  const failRankBanner = document.getElementById('fail-rank-banner');
+  const gameoverNamePrompt = document.getElementById('gameover-name-prompt');
+  const gameoverNameInput = document.getElementById('gameover-name-input');
+  const btnSaveScore = document.getElementById('btn-save-score');
+  const gameoverSyncMsg = document.getElementById('gameover-sync-msg');
+  const gameoverLbPanel = document.getElementById('gameover-lb-panel');
+  const gameoverLbStatus = document.getElementById('gameover-lb-status');
+  const gameoverLbList = document.getElementById('gameover-lb-list');
 
   // Persistent save data
   const saveData = Object.assign(
     {
       completed: {},
       endlessBest: 0,
+      playerName: '',
       dogEnabled: false,
       dogStrict: false
     },
@@ -70,10 +92,12 @@
   let viewH = 600;
   let dpr = 1;
 
-  let activeMode = 0; // 0, 1, 2 or 'endless'
+  let activeMode = 'endless'; // 'endless' or 0..3
   let screenMode = 'menu'; // 'menu' | 'playing' | 'gameover' | 'victory'
+  let menuLevelsOpen = false;
   let gameState = null;
   let gameOverShownAt = 0;
+  let pendingScoreRun = null;
   let shakeTime = 0;
   let lastFrameMs = performance.now();
 
@@ -85,6 +109,63 @@
 
   function persistSave() {
     storageSet(SAVE_KEY, saveData);
+  }
+
+  function isEditableTarget(el) {
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || Boolean(el.isContentEditable);
+  }
+
+  function syncPlayerNameInputs(val) {
+    if (menuNameInput && menuNameInput.value !== val) {
+      menuNameInput.value = val;
+    }
+    if (gameoverNameInput && gameoverNameInput.value !== val) {
+      gameoverNameInput.value = val;
+    }
+  }
+
+  function refreshLeaderboardViews(highlightScore) {
+    const opts = {
+      localBest: saveData.endlessBest,
+      highlightName: saveData.playerName,
+      highlightScore
+    };
+    Leaderboard.renderList(menuLbList, menuLbStatus, opts);
+    Leaderboard.renderList(gameoverLbList, gameoverLbStatus, opts);
+  }
+
+  function loadLeaderboard() {
+    refreshLeaderboardViews();
+    Leaderboard.fetchTopScores().then(function () {
+      refreshLeaderboardViews(
+        screenMode === 'gameover' && gameState && gameState.level.isEndless
+          ? gameState.scoreMeters
+          : undefined
+      );
+      if (screenMode === 'gameover' && gameState && gameState.level.isEndless) {
+        updateGameOverGapBanner(gameState.scoreMeters, saveData.endlessBest);
+      }
+    });
+  }
+
+  function updateGameOverGapBanner(score, localBest) {
+    if (!failRankBanner) return;
+    const gap = Leaderboard.computeNextRankGap(score, localBest);
+    if (!gap || !gap.text) {
+      failRankBanner.classList.add('hidden');
+      return;
+    }
+    failRankBanner.textContent = gap.text;
+    failRankBanner.classList.toggle('rank-banner-gold', gap.highlight === 'gold');
+    failRankBanner.classList.remove('hidden');
+  }
+
+  function setMenuLevelsView(open) {
+    menuLevelsOpen = Boolean(open);
+    menuMainView.classList.toggle('hidden', menuLevelsOpen);
+    menuLevelsView.classList.toggle('hidden', !menuLevelsOpen);
   }
 
   function syncMuteUI() {
@@ -116,10 +197,12 @@
       }
     }
     menuEndlessBest.textContent = 'Rekord: ' + saveData.endlessBest + ' m';
+    syncPlayerNameInputs(saveData.playerName || '');
 
     toggleDog.checked = Boolean(saveData.dogEnabled);
     toggleDogStrict.checked = Boolean(saveData.dogStrict);
     dogStrictRow.classList.toggle('hidden', !saveData.dogEnabled);
+    refreshLeaderboardViews();
   }
 
   function updateCameraScale() {
@@ -140,7 +223,7 @@
   }
 
   function initPreviewWorld() {
-    const previewLevel = Levels.createLevel(0);
+    const previewLevel = Levels.createLevel('endless');
     gameState = Physics.createGameState(previewLevel, {
       dogEnabled: saveData.dogEnabled,
       dogStrict: false
@@ -151,6 +234,7 @@
 
   function startMode(mode) {
     activeMode = mode;
+    pendingScoreRun = null;
     const level = Levels.createLevel(mode);
     gameState = Physics.createGameState(level, {
       dogEnabled: saveData.dogEnabled,
@@ -179,6 +263,8 @@
 
   function showMenu() {
     screenMode = 'menu';
+    pendingScoreRun = null;
+    setMenuLevelsView(false);
     hudEl.classList.add('hidden');
     controlHint.classList.add('hidden');
     overlayGameOver.classList.add('hidden');
@@ -186,6 +272,7 @@
     overlayMenu.classList.remove('hidden');
     syncMenuUI();
     initPreviewWorld();
+    loadLeaderboard();
   }
 
   function handleFailImpact(failInfo) {
@@ -200,24 +287,101 @@
     controlHint.classList.add('hidden');
   }
 
+  function submitRunScore(rawName, score, durationMs) {
+    const check = Leaderboard.validateName(rawName);
+    if (!check.ok) {
+      gameoverSyncMsg.textContent = check.error;
+      gameoverSyncMsg.classList.remove('hidden');
+      return;
+    }
+
+    saveData.playerName = check.cleanName;
+    persistSave();
+    syncPlayerNameInputs(check.cleanName);
+
+    gameoverNamePrompt.classList.add('hidden');
+    gameoverSyncMsg.textContent = 'Bestenliste wird aktualisiert…';
+    gameoverSyncMsg.classList.remove('hidden');
+
+    Leaderboard.submitScore(check.cleanName, score, durationMs).then(function (res) {
+      if (screenMode !== 'gameover') return;
+      if (res.ok) {
+        if (pendingScoreRun) {
+          pendingScoreRun.submitted = true;
+        }
+        gameoverSyncMsg.textContent = res.rank
+          ? '✓ Global gespeichert – aktueller Rang #' + res.rank + '!'
+          : '✓ In der globalen Bestenliste gespeichert!';
+        refreshLeaderboardViews(score);
+        updateGameOverGapBanner(score, saveData.endlessBest);
+      } else if (res.offline) {
+        gameoverSyncMsg.textContent = 'Rekord lokal gespeichert (Global-API offline).';
+        refreshLeaderboardViews(score);
+      } else {
+        gameoverSyncMsg.textContent = res.error || 'Konnte nicht gespeichert werden.';
+        gameoverNamePrompt.classList.remove('hidden');
+      }
+    });
+  }
+
   function showGameOver(failInfo) {
     screenMode = 'gameover';
     gameOverShownAt = performance.now();
 
-    if (gameState.level.isEndless && gameState.scoreMeters > saveData.endlessBest) {
-      saveData.endlessBest = gameState.scoreMeters;
+    const isEndless = Boolean(gameState.level.isEndless);
+    const score = gameState.scoreMeters;
+    const durationMs = Math.max(1, Math.round(gameState.elapsed * 1000));
+    const prevBest = saveData.endlessBest;
+
+    if (isEndless && score > saveData.endlessBest) {
+      saveData.endlessBest = score;
       persistSave();
     }
 
     gameoverReasonEl.textContent = (failInfo && failInfo.reason) || 'Runter vom Gras!';
-    if (gameState.level.isEndless) {
+    failStepsVal.textContent = String(gameState.steps);
+
+    gameoverNamePrompt.classList.add('hidden');
+    gameoverSyncMsg.classList.add('hidden');
+    gameoverLbPanel.classList.toggle('hidden', !isEndless);
+
+    if (isEndless) {
+      failStatsGrid.classList.add('result-stats-3');
+      failBestBox.classList.remove('hidden');
       failStatLabel.textContent = 'Distanz';
-      failStatVal.textContent = gameState.scoreMeters + ' m';
+      failStatVal.textContent = score + ' m';
+      failBestVal.textContent = saveData.endlessBest + ' m';
+
+      updateGameOverGapBanner(score, prevBest);
+      refreshLeaderboardViews(score);
+
+      const qualifies = Leaderboard.qualifiesForSubmit(score, prevBest);
+      if (qualifies) {
+        const nameCheck = Leaderboard.validateName(saveData.playerName);
+        if (nameCheck.ok) {
+          submitRunScore(nameCheck.cleanName, score, durationMs);
+        } else {
+          pendingScoreRun = { score, durationMs, submitted: false };
+          syncPlayerNameInputs(saveData.playerName || '');
+          gameoverNamePrompt.classList.remove('hidden');
+          gameoverSyncMsg.textContent = 'Stark! Namen eingeben (3–12 Zeichen) für die Bestenliste:';
+          gameoverSyncMsg.classList.remove('hidden');
+        }
+      } else {
+        Leaderboard.fetchTopScores().then(function () {
+          if (screenMode !== 'gameover') return;
+          refreshLeaderboardViews(score);
+          updateGameOverGapBanner(score, saveData.endlessBest);
+        });
+      }
     } else {
+      failStatsGrid.classList.remove('result-stats-3');
+      failBestBox.classList.add('hidden');
+      failRankBanner.classList.add('hidden');
       failStatLabel.textContent = 'Fortschritt';
       failStatVal.textContent = Math.round(gameState.progress * 100) + '%';
     }
-    failStepsVal.textContent = String(gameState.steps);
+
     overlayGameOver.classList.remove('hidden');
   }
 
@@ -288,10 +452,16 @@
     }
   });
 
-  // Tap anywhere on Game Over overlay (except Menu button) for instant restart
+  // Tap anywhere on Game Over overlay (except interactive controls/inputs) for instant restart
   overlayGameOver.addEventListener('pointerdown', function (e) {
-    if (e.target.closest('#btn-fail-menu')) return;
-    if (performance.now() - gameOverShownAt < 220) return;
+    if (
+      e.target.closest('#btn-fail-menu') ||
+      e.target.closest('#gameover-name-prompt') ||
+      e.target.closest('#gameover-lb-panel')
+    ) {
+      return;
+    }
+    if (performance.now() - gameOverShownAt < 140) return;
     e.preventDefault();
     Audio.unlock();
     Audio.playClick();
@@ -299,16 +469,31 @@
   });
 
   global.addEventListener('keydown', function (e) {
+    if (isEditableTarget(e.target)) {
+      if (e.code === 'Escape') {
+        e.target.blur();
+      }
+      return;
+    }
+
     if (e.code === 'Space') {
-      // Allow Space to activate focused buttons on menu normally, otherwise control game
       if (screenMode === 'playing') {
         e.preventDefault();
         if (!e.repeat) {
           performStepAction();
         }
+      } else if (screenMode === 'menu') {
+        if (!menuLevelsOpen && !e.target.closest('button, label, input')) {
+          e.preventDefault();
+          if (!e.repeat) {
+            Audio.unlock();
+            Audio.playClick();
+            startMode('endless');
+          }
+        }
       } else if (screenMode === 'gameover') {
         e.preventDefault();
-        if (!e.repeat && performance.now() - gameOverShownAt >= 220) {
+        if (!e.repeat && performance.now() - gameOverShownAt >= 140) {
           Audio.unlock();
           Audio.playClick();
           startMode(activeMode);
@@ -325,8 +510,64 @@
           }
         }
       }
-    } else if (e.code === 'Escape' && screenMode !== 'menu') {
-      showMenu();
+    } else if (e.code === 'Escape') {
+      if (screenMode === 'menu' && menuLevelsOpen) {
+        setMenuLevelsView(false);
+      } else if (screenMode !== 'menu') {
+        showMenu();
+      }
+    }
+  });
+
+  // Start Screen & Sub-navigation Events
+  btnPlayEndless.addEventListener('click', function () {
+    Audio.unlock();
+    Audio.playClick();
+    startMode('endless');
+  });
+
+  btnOpenLevels.addEventListener('click', function () {
+    Audio.unlock();
+    Audio.playClick();
+    setMenuLevelsView(true);
+  });
+
+  btnCloseLevels.addEventListener('click', function () {
+    Audio.playClick();
+    setMenuLevelsView(false);
+  });
+
+  function handleNameInputChange(e) {
+    saveData.playerName = e.target.value;
+    persistSave();
+    syncPlayerNameInputs(saveData.playerName);
+  }
+
+  function handleNameInputBlur(e) {
+    const clean = Leaderboard.sanitizeName(e.target.value);
+    saveData.playerName = clean;
+    persistSave();
+    syncPlayerNameInputs(clean);
+  }
+
+  menuNameInput.addEventListener('input', handleNameInputChange);
+  menuNameInput.addEventListener('blur', handleNameInputBlur);
+  gameoverNameInput.addEventListener('input', handleNameInputChange);
+  gameoverNameInput.addEventListener('blur', handleNameInputBlur);
+
+  gameoverNameInput.addEventListener('keydown', function (e) {
+    if (e.code === 'Enter' && pendingScoreRun && !pendingScoreRun.submitted) {
+      e.preventDefault();
+      submitRunScore(gameoverNameInput.value, pendingScoreRun.score, pendingScoreRun.durationMs);
+    }
+  });
+
+  btnSaveScore.addEventListener('click', function (e) {
+    e.stopPropagation();
+    Audio.unlock();
+    Audio.playClick();
+    if (pendingScoreRun && !pendingScoreRun.submitted) {
+      submitRunScore(gameoverNameInput.value, pendingScoreRun.score, pendingScoreRun.durationMs);
     }
   });
 
@@ -484,5 +725,6 @@
   syncMuteUI();
   syncMenuUI();
   initPreviewWorld();
+  loadLeaderboard();
   global.requestAnimationFrame(tick);
 })(window);

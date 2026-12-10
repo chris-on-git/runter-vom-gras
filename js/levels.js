@@ -540,20 +540,21 @@
 
     while (g.x < targetX) {
       g.chunkIdx += 1;
-      const diff = clamp(g.chunkIdx / 35, 0, 1);
-      const baseHW = lerp(84, 62, diff);
+      // Smooth logarithmic/asymptotic scaling so width narrows steadily without ever becoming impossible
+      const diff = 1 - Math.exp(-g.chunkIdx / 20);
+      const baseHW = lerp(88, 54, diff);
       const pts = [[g.x, g.y, g.hw]];
 
       const chunkSteps = 3;
       for (let s = 0; s < chunkSteps; s++) {
         const seed = g.seed + g.chunkIdx * 47 + s * 13;
-        const turn = (hashUnit(seed) - 0.5) * lerp(1.15, 1.85, diff);
+        const turn = (hashUnit(seed) - 0.5) * lerp(1.1, 1.9, diff);
         g.heading = clamp(g.heading * 0.55 + turn, -1.1, 1.1);
         const stepLen = 145 + hashUnit(seed + 5) * 60;
         g.x += Math.cos(g.heading) * stepLen;
         g.y += Math.sin(g.heading) * stepLen;
 
-        const widen = s === 1 && hashUnit(seed + 9) < (0.4 + diff * 0.3) ? 28 : 0;
+        const widen = s === 1 && hashUnit(seed + 9) < (0.35 + diff * 0.25) ? lerp(26, 14, diff) : 0;
         const hw = baseHW + widen;
         pts.push([g.x, g.y, hw]);
         g.hw = hw;
@@ -565,22 +566,30 @@
 
       const newObstacles = [];
       const obsSeed = g.seed + g.chunkIdx * 91;
-      if (g.chunkIdx >= 2 && hashUnit(obsSeed) < (0.42 + diff * 0.32)) {
+      if (g.chunkIdx >= 2 && hashUnit(obsSeed) < (0.4 + diff * 0.35)) {
         const midSample = chain.sampled[Math.floor(chain.sampled.length * 0.5)];
-        if (midSample && midSample.hw >= 74) {
-          const obsR = lerp(13, 16, hashUnit(obsSeed + 2));
-          const sideOffset = (hashUnit(obsSeed + 4) - 0.5) * (midSample.hw - obsR - 18) * 0.65;
-          const perpAngle = g.heading + Math.PI * 0.5;
-          const ox = midSample.x + Math.cos(perpAngle) * sideOffset;
-          const oy = midSample.y + Math.sin(perpAngle) * sideOffset;
+        // Only place an obstacle if at least one passing lane >= 54 px remains clear
+        if (midSample && midSample.hw >= 66) {
+          const obsR = lerp(12, 15, hashUnit(obsSeed + 2));
+          const maxOffset = Math.max(0, midSample.hw - obsR - 14);
+          const sideSign = hashUnit(obsSeed + 4) < 0.5 ? -1 : 1;
+          // Bias obstacle toward one bank so the opposite side guarantees >= 54px clearance
+          const minOffsetForClearance = Math.max(0, 54 + obsR - midSample.hw);
+          const absOffset = lerp(minOffsetForClearance, maxOffset, 0.5 + 0.5 * hashUnit(obsSeed + 6));
+          if (midSample.hw + absOffset - obsR >= 54) {
+            const sideOffset = sideSign * absOffset;
+            const perpAngle = g.heading + Math.PI * 0.5;
+            const ox = midSample.x + Math.cos(perpAngle) * sideOffset;
+            const oy = midSample.y + Math.sin(perpAngle) * sideOffset;
 
-          newObstacles.push({
-            id: g.nextObsId++,
-            x: ox,
-            y: oy,
-            radius: obsR,
-            type: OBSTACLE_TYPES[g.chunkIdx % OBSTACLE_TYPES.length]
-          });
+            newObstacles.push({
+              id: g.nextObsId++,
+              x: ox,
+              y: oy,
+              radius: obsR,
+              type: OBSTACLE_TYPES[g.chunkIdx % OBSTACLE_TYPES.length]
+            });
+          }
         }
       }
 
@@ -594,10 +603,12 @@
         const bulge = (135 + hashUnit(obsSeed + 23) * 45) * side;
         const ctrlX = mx + Math.cos(dir + Math.PI * 0.5) * bulge;
         const ctrlY = my + Math.sin(dir + Math.PI * 0.5) * bulge;
+        const brHW = Math.max(54, baseHW * 0.94);
+        const brMidHW = Math.max(54, baseHW * 0.9);
         const branchPts = [
-          [a.x, a.y, baseHW * 0.94],
-          [ctrlX, ctrlY, baseHW * 0.9],
-          [b.x, b.y, baseHW * 0.94]
+          [a.x, a.y, brHW],
+          [ctrlX, ctrlY, brMidHW],
+          [b.x, b.y, brHW]
         ];
         const brChain = buildSmoothChain(branchPts, 4, g.nextSegId);
         g.nextSegId = brChain.nextSegId;

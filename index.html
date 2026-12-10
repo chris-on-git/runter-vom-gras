@@ -80,79 +80,106 @@
       </div>
 
       <div class="cartoon-card menu-card">
-        <div class="title-doodle" aria-hidden="true">
-          <span class="doodle-tag">1-Tasten Zirkel-Abenteuer</span>
-        </div>
-        <h1 id="game-title" class="game-title">Runter vom Gras!</h1>
-        <p class="subtitle">
-          Ein Bein steht, das andere schwingt! Klicke, tippe oder drücke die <kbd>Leertaste</kbd> zum Schrittwechsel – aber betritt bloß nicht die Wiese, sonst rennt der Polizist los!
-        </p>
+        <div id="menu-main-view">
+          <div class="title-doodle" aria-hidden="true">
+            <span class="doodle-tag">1-Tasten Zirkel-Arcade</span>
+          </div>
+          <h1 id="game-title" class="game-title">Runter vom Gras!</h1>
+          <p class="subtitle">
+            Klick, Tap oder <kbd>Leertaste</kbd> zum Schwingen – ab in die <strong>Endloswiese</strong>!
+          </p>
 
-        <div class="level-grid" role="group" aria-label="Level auswählen">
-          <button class="cartoon-btn level-btn" type="button" data-mode="level" data-level="0">
-            <span class="lvl-num">1</span>
-            <span class="lvl-info">
-              <strong>Honigpfad</strong>
-              <small>Leicht · Breite Kurven</small>
+          <button id="btn-play-endless" class="cartoon-btn primary-btn endless-hero-btn" type="button">
+            <span class="hero-play-icon" aria-hidden="true">▶</span>
+            <span class="hero-play-copy">
+              <strong>Endloswiese starten</strong>
+              <small>Tippen oder Leertaste drücken</small>
             </span>
-            <span class="lvl-status" id="status-lvl-0"></span>
           </button>
 
-          <button class="cartoon-btn level-btn" type="button" data-mode="level" data-level="1">
-            <span class="lvl-num">2</span>
-            <span class="lvl-info">
-              <strong>Marmeladen-Kurven</strong>
-              <small>Mittel · Inseln &amp; Steine</small>
-            </span>
-            <span class="lvl-status" id="status-lvl-1"></span>
-          </button>
+          <section class="leaderboard-panel" aria-label="Endloswiese Bestenliste">
+            <div class="lb-toolbar">
+              <label class="name-field-wrap" for="menu-name-input">
+                <span class="sr-only">Spielername (3 bis 12 Zeichen)</span>
+                <input id="menu-name-input" class="cartoon-input" type="text" maxlength="12" autocomplete="nickname" placeholder="Dein Name (3–12)" aria-label="Spielername für Bestenliste">
+              </label>
+              <div class="best-chip" id="menu-endless-best">Rekord: 0 m</div>
+              <span id="menu-lb-status" class="lb-pill">Lädt…</span>
+            </div>
+            <ol id="menu-lb-list" class="lb-list"></ol>
+          </section>
 
-          <button class="cartoon-btn level-btn" type="button" data-mode="level" data-level="2">
-            <span class="lvl-num">3</span>
-            <span class="lvl-info">
-              <strong>Wiesen-Labyrinth</strong>
-              <small>Knifflig · Enge Pfade</small>
-            </span>
-            <span class="lvl-status" id="status-lvl-2"></span>
-          </button>
-
-          <button class="cartoon-btn level-btn soccer-btn" type="button" data-mode="level" data-level="3">
-            <span class="lvl-num">⚽</span>
-            <span class="lvl-info">
-              <strong>Bolzplatz-Kick</strong>
-              <small>Spezial · Bälle ins Tor schießen!</small>
-            </span>
-            <span class="lvl-status" id="status-lvl-3"></span>
-          </button>
-
-          <button class="cartoon-btn level-btn endless-btn" type="button" data-mode="endless">
-            <span class="lvl-num">∞</span>
-            <span class="lvl-info">
-              <strong>Endlos-Wiese</strong>
-              <small id="menu-endless-best">Rekord: 0 m</small>
-            </span>
-            <span class="lvl-status">▶</span>
-          </button>
+          <div class="menu-secondary-bar">
+            <button id="btn-open-levels" class="cartoon-btn secondary-btn compact-menu-btn" type="button">
+              <span>🗺️ Level-Modus</span>
+              <small id="menu-levels-summary">(4 Levels &amp; Hund)</small>
+            </button>
+          </div>
         </div>
 
-        <div class="bonus-panel">
-          <label class="toggle-row" for="toggle-dog">
-            <input id="toggle-dog" type="checkbox">
-            <span class="toggle-box" aria-hidden="true"></span>
-            <span class="toggle-copy">
-              <strong>Hund-Modus</strong>
-              <small>Wackel-Dackel an elastischer Leine</small>
-            </span>
-          </label>
+        <div id="menu-levels-view" class="hidden">
+          <div class="subview-header">
+            <button id="btn-close-levels" class="cartoon-btn secondary-btn back-btn" type="button">← Zurück</button>
+            <h2 class="subview-title">Level-Modus &amp; Extras</h2>
+          </div>
 
-          <label id="dog-strict-row" class="toggle-row sub-toggle hidden" for="toggle-dog-strict">
-            <input id="toggle-dog-strict" type="checkbox">
-            <span class="toggle-box" aria-hidden="true"></span>
-            <span class="toggle-copy">
-              <strong>Strenge Leine (Profi)</strong>
-              <small>Auch der Hund darf nicht auf die Wiese!</small>
-            </span>
-          </label>
+          <div class="level-grid" role="group" aria-label="Level auswählen">
+            <button class="cartoon-btn level-btn" type="button" data-mode="level" data-level="0">
+              <span class="lvl-num">1</span>
+              <span class="lvl-info">
+                <strong>Honigpfad</strong>
+                <small>Leicht · Breite Kurven</small>
+              </span>
+              <span class="lvl-status" id="status-lvl-0"></span>
+            </button>
+
+            <button class="cartoon-btn level-btn" type="button" data-mode="level" data-level="1">
+              <span class="lvl-num">2</span>
+              <span class="lvl-info">
+                <strong>Marmeladen-Kurven</strong>
+                <small>Mittel · Inseln &amp; Steine</small>
+              </span>
+              <span class="lvl-status" id="status-lvl-1"></span>
+            </button>
+
+            <button class="cartoon-btn level-btn" type="button" data-mode="level" data-level="2">
+              <span class="lvl-num">3</span>
+              <span class="lvl-info">
+                <strong>Wiesen-Labyrinth</strong>
+                <small>Knifflig · Enge Pfade</small>
+              </span>
+              <span class="lvl-status" id="status-lvl-2"></span>
+            </button>
+
+            <button class="cartoon-btn level-btn soccer-btn" type="button" data-mode="level" data-level="3">
+              <span class="lvl-num">⚽</span>
+              <span class="lvl-info">
+                <strong>Bolzplatz-Kick</strong>
+                <small>Spezial · Bälle ins Tor schießen!</small>
+              </span>
+              <span class="lvl-status" id="status-lvl-3"></span>
+            </button>
+          </div>
+
+          <div class="bonus-panel">
+            <label class="toggle-row" for="toggle-dog">
+              <input id="toggle-dog" type="checkbox">
+              <span class="toggle-box" aria-hidden="true"></span>
+              <span class="toggle-copy">
+                <strong>Hund-Modus</strong>
+                <small>Wackel-Dackel an elastischer Leine</small>
+              </span>
+            </label>
+
+            <label id="dog-strict-row" class="toggle-row sub-toggle hidden" for="toggle-dog-strict">
+              <input id="toggle-dog-strict" type="checkbox">
+              <span class="toggle-box" aria-hidden="true"></span>
+              <span class="toggle-copy">
+                <strong>Strenge Leine (Profi)</strong>
+                <small>Auch der Hund darf nicht auf die Wiese!</small>
+              </span>
+            </label>
+          </div>
         </div>
       </div>
     </section>
@@ -162,18 +189,39 @@
       <div class="cartoon-card result-card fail-card">
         <h2 id="gameover-title" class="result-title">Runter vom Gras!</h2>
         <p id="gameover-reason" class="result-sub">Dein Fuß hat das verbotene Grün berührt.</p>
-        <div class="result-stats">
+        <div id="fail-stats-grid" class="result-stats result-stats-3">
           <div class="stat-box">
-            <span class="stat-label" id="fail-stat-label">Fortschritt</span>
-            <strong class="stat-val" id="fail-stat-val">42%</strong>
+            <span class="stat-label" id="fail-stat-label">Distanz</span>
+            <strong class="stat-val" id="fail-stat-val">42 m</strong>
+          </div>
+          <div class="stat-box" id="fail-best-box">
+            <span class="stat-label">Mein Rekord</span>
+            <strong class="stat-val" id="fail-best-val">42 m</strong>
           </div>
           <div class="stat-box">
             <span class="stat-label">Schritte</span>
             <strong class="stat-val" id="fail-steps-val">18</strong>
           </div>
         </div>
+
+        <div id="fail-rank-banner" class="rank-banner hidden">Noch 5 m bis Platz #3</div>
+
+        <div id="gameover-name-prompt" class="name-save-row hidden">
+          <input id="gameover-name-input" class="cartoon-input" type="text" maxlength="12" autocomplete="nickname" placeholder="Dein Name (3–12)" aria-label="Spielername für Highscore">
+          <button id="btn-save-score" class="cartoon-btn primary-btn save-score-btn" type="button">Eintragen</button>
+        </div>
+        <p id="gameover-sync-msg" class="sync-status hidden"></p>
+
+        <section id="gameover-lb-panel" class="leaderboard-panel leaderboard-panel-compact hidden" aria-label="Top 10 Endloswiese">
+          <div class="lb-head-row">
+            <strong>Top 10 Endloswiese</strong>
+            <span id="gameover-lb-status" class="lb-pill">Global Top 10</span>
+          </div>
+          <ol id="gameover-lb-list" class="lb-list lb-list-compact"></ol>
+        </section>
+
         <div class="result-actions">
-          <button id="btn-retry" class="cartoon-btn primary-btn" type="button">Nochmal! (Tippen / Leertaste)</button>
+          <button id="btn-retry" class="cartoon-btn primary-btn" type="button">⚡ Nochmal! (Tippen / Leertaste)</button>
           <button id="btn-fail-menu" class="cartoon-btn secondary-btn" type="button">Menü</button>
         </div>
       </div>
@@ -208,6 +256,7 @@
   <script src="js/levels.js" defer></script>
   <script src="js/physics.js" defer></script>
   <script src="js/renderer.js" defer></script>
+  <script src="js/leaderboard.js" defer></script>
   <script src="js/game.js" defer></script>
 </body>
 </html>
