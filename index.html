@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Runter vom Gras</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="app" class="app-shell">
+    <canvas id="game-canvas" aria-label="Spielfeld von Runter vom Gras"></canvas>
+
+    <!-- In-Game HUD -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-left">
+        <button id="btn-menu" class="cartoon-btn icon-btn" type="button" aria-label="Zurück zum Menü" title="Menü">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 11L12 4L20 11V20H14.5V14.5H9.5V20H4V11Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <div class="hud-badge level-badge">
+          <span id="hud-level-name">Level 1</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="hud-progress-wrap" class="progress-pill">
+          <div class="progress-track">
+            <div id="hud-progress-fill" class="progress-fill"></div>
+          </div>
+          <span id="hud-progress-text" class="progress-label">0%</span>
+        </div>
+        <div id="hud-goals-wrap" class="hud-badge goals-badge hidden" aria-label="Erzielte Tore">
+          <span>⚽</span>
+          <span id="hud-goals-text">0 / 3</span>
+        </div>
+        <div id="hud-endless-wrap" class="hud-badge score-badge hidden">
+          <span id="hud-score-text">0 m</span>
+          <span class="score-sep">·</span>
+          <span id="hud-best-text">Rekord: 0 m</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-badge steps-badge" title="Schritte">
+          <span id="hud-steps-text">0</span>
+          <span class="steps-unit">Schritte</span>
+        </div>
+        <button id="btn-mute" class="cartoon-btn icon-btn" type="button" aria-label="Ton stummschalten" aria-pressed="false" title="Ton an/aus">
+          <svg id="icon-sound-on" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 9.5H8.5L14 4.5V19.5L8.5 14.5H4V9.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M17.5 8.5C18.8 9.8 18.8 14.2 17.5 15.5M20 6C22.4 8.6 22.4 15.4 20 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+          <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 9.5H8.5L14 4.5V19.5L8.5 14.5H4V9.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M17 9L21.5 15M21.5 9L17 15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- First-step hint -->
+    <div id="control-hint" class="control-hint hidden" aria-hidden="true">
+      Klicken, Tippen oder <kbd>Leertaste</kbd> zum Schrittwechsel!
+    </div>
+
+    <!-- Start / Menu Overlay -->
+    <section id="overlay-menu" class="overlay-screen" role="dialog" aria-modal="true" aria-labelledby="game-title">
+      <div class="menu-topbar">
+        <button id="btn-menu-mute" class="cartoon-btn icon-btn" type="button" aria-label="Ton stummschalten" aria-pressed="false" title="Ton an/aus">
+          <svg class="sound-on-svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 9.5H8.5L14 4.5V19.5L8.5 14.5H4V9.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M17.5 8.5C18.8 9.8 18.8 14.2 17.5 15.5M20 6C22.4 8.6 22.4 15.4 20 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+          <svg class="sound-off-svg hidden" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 9.5H8.5L14 4.5V19.5L8.5 14.5H4V9.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M17 9L21.5 15M21.5 9L17 15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="cartoon-card menu-card">
+        <div class="title-doodle" aria-hidden="true">
+          <span class="doodle-tag">1-Tasten Zirkel-Abenteuer</span>
+        </div>
+        <h1 id="game-title" class="game-title">Runter vom Gras!</h1>
+        <p class="subtitle">
+          Ein Bein steht, das andere schwingt! Klicke, tippe oder drücke die <kbd>Leertaste</kbd> zum Schrittwechsel – aber betritt bloß nicht die Wiese, sonst rennt der Polizist los!
+        </p>
+
+        <div class="level-grid" role="group" aria-label="Level auswählen">
+          <button class="cartoon-btn level-btn" type="button" data-mode="level" data-level="0">
+            <span class="lvl-num">1</span>
+            <span class="lvl-info">
+              <strong>Honigpfad</strong>
+              <small>Leicht · Breite Kurven</small>
+            </span>
+            <span class="lvl-status" id="status-lvl-0"></span>
+          </button>
+
+          <button class="cartoon-btn level-btn" type="button" data-mode="level" data-level="1">
+            <span class="lvl-num">2</span>
+            <span class="lvl-info">
+              <strong>Marmeladen-Kurven</strong>
+              <small>Mittel · Inseln &amp; Steine</small>
+            </span>
+            <span class="lvl-status" id="status-lvl-1"></span>
+          </button>
+
+          <button class="cartoon-btn level-btn" type="button" data-mode="level" data-level="2">
+            <span class="lvl-num">3</span>
+            <span class="lvl-info">
+              <strong>Wiesen-Labyrinth</strong>
+              <small>Knifflig · Enge Pfade</small>
+            </span>
+            <span class="lvl-status" id="status-lvl-2"></span>
+          </button>
+
+          <button class="cartoon-btn level-btn soccer-btn" type="button" data-mode="level" data-level="3">
+            <span class="lvl-num">⚽</span>
+            <span class="lvl-info">
+              <strong>Bolzplatz-Kick</strong>
+              <small>Spezial · Bälle ins Tor schießen!</small>
+            </span>
+            <span class="lvl-status" id="status-lvl-3"></span>
+          </button>
+
+          <button class="cartoon-btn level-btn endless-btn" type="button" data-mode="endless">
+            <span class="lvl-num">∞</span>
+            <span class="lvl-info">
+              <strong>Endlos-Wiese</strong>
+              <small id="menu-endless-best">Rekord: 0 m</small>
+            </span>
+            <span class="lvl-status">▶</span>
+          </button>
+        </div>
+
+        <div class="bonus-panel">
+          <label class="toggle-row" for="toggle-dog">
+            <input id="toggle-dog" type="checkbox">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-copy">
+              <strong>Hund-Modus</strong>
+              <small>Wackel-Dackel an elastischer Leine</small>
+            </span>
+          </label>
+
+          <label id="dog-strict-row" class="toggle-row sub-toggle hidden" for="toggle-dog-strict">
+            <input id="toggle-dog-strict" type="checkbox">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-copy">
+              <strong>Strenge Leine (Profi)</strong>
+              <small>Auch der Hund darf nicht auf die Wiese!</small>
+            </span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="overlay-gameover" class="overlay-screen overlay-compact hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+      <div class="cartoon-card result-card fail-card">
+        <h2 id="gameover-title" class="result-title">Runter vom Gras!</h2>
+        <p id="gameover-reason" class="result-sub">Dein Fuß hat das verbotene Grün berührt.</p>
+        <div class="result-stats">
+          <div class="stat-box">
+            <span class="stat-label" id="fail-stat-label">Fortschritt</span>
+            <strong class="stat-val" id="fail-stat-val">42%</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Schritte</span>
+            <strong class="stat-val" id="fail-steps-val">18</strong>
+          </div>
+        </div>
+        <div class="result-actions">
+          <button id="btn-retry" class="cartoon-btn primary-btn" type="button">Nochmal! (Tippen / Leertaste)</button>
+          <button id="btn-fail-menu" class="cartoon-btn secondary-btn" type="button">Menü</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory Overlay -->
+    <section id="overlay-victory" class="overlay-screen overlay-compact hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+      <div class="cartoon-card result-card win-card">
+        <h2 id="victory-title" class="result-title">Geschafft! Lecker Honigbrot!</h2>
+        <p id="victory-sub" class="result-sub">Sicher durch alle Kurven balanciert.</p>
+        <div class="result-stats">
+          <div class="stat-box">
+            <span class="stat-label">Schritte</span>
+            <strong class="stat-val" id="win-steps-val">24</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Zeit</span>
+            <strong class="stat-val" id="win-time-val">14.2 s</strong>
+          </div>
+        </div>
+        <div class="result-actions">
+          <button id="btn-next-level" class="cartoon-btn primary-btn" type="button">Nächstes Level</button>
+          <button id="btn-win-retry" class="cartoon-btn secondary-btn" type="button">Nochmal</button>
+          <button id="btn-win-menu" class="cartoon-btn secondary-btn" type="button">Menü</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/utils.js" defer></script>
+  <script src="js/audio.js" defer></script>
+  <script src="js/levels.js" defer></script>
+  <script src="js/physics.js" defer></script>
+  <script src="js/renderer.js" defer></script>
+  <script src="js/game.js" defer></script>
+</body>
+</html>
