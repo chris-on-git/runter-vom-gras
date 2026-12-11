@@ -611,6 +611,7 @@
 
   // --- Input Wiring ---
   canvas.addEventListener('pointerdown', function (e) {
+    if (e.isPrimary === false) return;
     if (e.button !== undefined && e.button !== 0) return;
     e.preventDefault();
     Audio.unlock();
@@ -993,7 +994,7 @@
 
         if (gameState.level.isEndless && gameState.status === 'playing') {
           Levels.extendEndlessLevel(gameState.level, gameState.player.bodyPos.x + 2000);
-          Levels.pruneEndlessLevel(gameState.level, camera.x - 1500);
+          Levels.pruneEndlessLevel(gameState.level, camera.x - 1800);
         }
 
         if (screenMode === 'playing') {

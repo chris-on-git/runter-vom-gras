@@ -5,8 +5,8 @@
   const { clamp, lerp, dist, normalizeAngle, pointToSegmentInfo } = DrehGame.Utils;
 
   const STRIDE_RADIUS = 42;
-  const FOOT_COLLIDER_R = 6.2;
-  const BODY_COLLIDER_R = 9.0;
+  const FOOT_COLLIDER_R = 5.0;
+  const BODY_COLLIDER_R = 5.2;
   const DOG_COLLIDER_R = 8.2;
 
   const POLICE_FAIL_LINES = [
@@ -262,8 +262,8 @@
     for (let i = 0; i < obstacles.length; i++) {
       const o = obstacles[i];
       const d = dist(x, y, o.x, o.y);
-      // Forgiving 84% obstacle hitbox so grazing the ink outline feels fair
-      const margin = d - (o.radius * 0.84 + radius);
+      // Forgiving 78% obstacle hitbox so grazing the ink outline feels fair
+      const margin = d - (o.radius * 0.78 + radius);
       if (margin < minObsMargin) {
         minObsMargin = margin;
         if (margin < 0) hitObstacle = o;
@@ -808,7 +808,7 @@
       const checks = [
         { name: 'swing', x: p.swingFoot.x, y: p.swingFoot.y, r: FOOT_COLLIDER_R },
         { name: 'pivot', x: p.pivotFoot.x, y: p.pivotFoot.y, r: FOOT_COLLIDER_R },
-        { name: 'body', x: midX, y: midY, r: BODY_COLLIDER_R }
+        { name: 'body', x: p.bodyPos.x, y: p.bodyPos.y, r: BODY_COLLIDER_R }
       ];
 
       let minClear = Infinity;

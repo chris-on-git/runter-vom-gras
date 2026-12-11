@@ -93,42 +93,54 @@
     return !(sMaxX < bounds.minX || sMinX > bounds.maxX || sMaxY < bounds.minY || sMinY > bounds.maxY);
   }
 
+  function fillTaperedCapsule(ctx, x1, y1, r1, x2, y2, r2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const d = Math.hypot(dx, dy);
+    ctx.beginPath();
+    if (d <= Math.abs(r1 - r2) + 0.05) {
+      const bigX = r1 >= r2 ? x1 : x2;
+      const bigY = r1 >= r2 ? y1 : y2;
+      ctx.arc(bigX, bigY, Math.max(r1, r2), 0, Math.PI * 2);
+    } else {
+      const baseAngle = Math.atan2(dy, dx);
+      const alpha = Math.acos(clamp((r1 - r2) / d, -1, 1));
+      ctx.arc(x1, y1, r1, baseAngle + alpha, baseAngle - alpha, false);
+      ctx.arc(x2, y2, r2, baseAngle - alpha, baseAngle + alpha, false);
+      ctx.closePath();
+    }
+    ctx.fill();
+  }
+
   function drawPath(ctx, level, bounds, boilFrame) {
     const visible = [];
     for (let i = 0; i < level.segments.length; i++) {
       const s = level.segments[i];
-      if (isSegmentVisible(s, bounds)) {
-        visible.push(s);
-      }
-    }
-
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Pass 1: Unified thick ink outline around entire walkable path
-    ctx.strokeStyle = COLORS.ink;
-    for (let i = 0; i < visible.length; i++) {
-      const s = visible[i];
+      if (!isSegmentVisible(s, bounds)) continue;
       const b1 = boilOffset(Math.round(s.x1) * 7 + Math.round(s.y1), boilFrame, 1.3);
       const b2 = boilOffset(Math.round(s.x2) * 7 + Math.round(s.y2), boilFrame, 1.3);
-      ctx.lineWidth = s.r1 + s.r2 + 8;
-      ctx.beginPath();
-      ctx.moveTo(s.x1 + b1.x, s.y1 + b1.y);
-      ctx.lineTo(s.x2 + b2.x, s.y2 + b2.y);
-      ctx.stroke();
+      visible.push({
+        x1: s.x1 + b1.x,
+        y1: s.y1 + b1.y,
+        x2: s.x2 + b2.x,
+        y2: s.y2 + b2.y,
+        r1: s.r1,
+        r2: s.r2
+      });
     }
 
-    // Pass 2: Warm cream walkable surface painting out inner seams
-    ctx.strokeStyle = COLORS.path;
+    // Pass 1: Unified thick ink outline (4px border) matching exact tapered path radii
+    ctx.fillStyle = COLORS.ink;
     for (let i = 0; i < visible.length; i++) {
-      const s = visible[i];
-      const b1 = boilOffset(Math.round(s.x1) * 7 + Math.round(s.y1), boilFrame, 1.3);
-      const b2 = boilOffset(Math.round(s.x2) * 7 + Math.round(s.y2), boilFrame, 1.3);
-      ctx.lineWidth = s.r1 + s.r2;
-      ctx.beginPath();
-      ctx.moveTo(s.x1 + b1.x, s.y1 + b1.y);
-      ctx.lineTo(s.x2 + b2.x, s.y2 + b2.y);
-      ctx.stroke();
+      const v = visible[i];
+      fillTaperedCapsule(ctx, v.x1, v.y1, v.r1 + 4, v.x2, v.y2, v.r2 + 4);
+    }
+
+    // Pass 2: Warm cream walkable surface matching physics lerp(r1, r2, t) exactly
+    ctx.fillStyle = COLORS.path;
+    for (let i = 0; i < visible.length; i++) {
+      const v = visible[i];
+      fillTaperedCapsule(ctx, v.x1, v.y1, v.r1, v.x2, v.y2, v.r2);
     }
   }
 
