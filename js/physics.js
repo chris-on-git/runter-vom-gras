@@ -30,6 +30,10 @@
 
     const dogEnabled = Boolean(options && options.dogEnabled);
     const dogStrict = Boolean(options && options.dogStrict);
+    const rawSpeed = options && typeof options.levelSpeedMultiplier === 'number'
+      ? options.levelSpeedMultiplier
+      : 1.0;
+    const levelSpeedMultiplier = level.isEndless ? 1.0 : clamp(rawSpeed, 0.6, 1.4);
 
     const dogStartX = startX - 74;
     const dogStartY = startY + 8;
@@ -53,6 +57,7 @@
 
     return {
       level,
+      levelSpeedMultiplier,
       status: 'playing', // 'playing' | 'dying' | 'gameover' | 'victory'
       elapsed: 0,
       failTimer: 0,
@@ -766,10 +771,12 @@
     p.squash = Math.max(0, p.squash - dt * 5.2);
 
     // Smooth asymptotic speed increase up to +2.40 rad/s (max ~7.15 rad/s) matching API anti-cheat ceiling
+    // Hand-crafted levels honor user's custom speed multiplier; Endloswiese stays locked at 1.0x for fair global scores
     const speedBonus = state.level.isEndless
       ? 2.4 * (1 - Math.exp(-state.scoreMeters / 220))
       : 0;
-    const angularSpeed = state.level.baseAngularSpeed + speedBonus;
+    const speedMult = state.level.isEndless ? 1.0 : (state.levelSpeedMultiplier || 1.0);
+    const angularSpeed = (state.level.baseAngularSpeed + speedBonus) * speedMult;
 
     const subSteps = 2;
     const subDt = dt / subSteps;
@@ -871,9 +878,45 @@
     }
   }
 
+  function setDogOptions(state, enabled, strict) {
+    if (!state || !state.dog) return;
+    const wasEnabled = state.dog.enabled;
+    state.dog.enabled = Boolean(enabled);
+    state.dog.strict = Boolean(strict);
+
+    if (state.dog.enabled && !wasEnabled) {
+      // Spawn dog right behind player's current body position so mid-game toggle never warps across grass
+      const p = state.player;
+      const backX = -Math.cos(p.lookAngle || 0);
+      const backY = -Math.sin(p.lookAngle || 0);
+      const startX = p.bodyPos.x + backX * 42;
+      const startY = p.bodyPos.y + backY * 42;
+      state.dog.pos.x = startX;
+      state.dog.pos.y = startY;
+      state.dog.prevPos.x = startX;
+      state.dog.prevPos.y = startY;
+      const nodes = state.dog.leashNodes;
+      for (let i = 0; i < nodes.length; i++) {
+        const t = i / (nodes.length - 1);
+        nodes[i].x = lerp(p.bodyPos.x, startX, t);
+        nodes[i].y = lerp(p.bodyPos.y, startY, t);
+        nodes[i].px = nodes[i].x;
+        nodes[i].py = nodes[i].y;
+      }
+      state.dogClearance = 50;
+    }
+  }
+
+  function setLevelSpeedMultiplier(state, mult) {
+    if (!state || !state.level || state.level.isEndless) return;
+    state.levelSpeedMultiplier = clamp(Number(mult) || 1.0, 0.6, 1.4);
+  }
+
   DrehGame.Physics = {
     createGameState,
     switchPivot,
-    stepPhysics
+    stepPhysics,
+    setDogOptions,
+    setLevelSpeedMultiplier
   };
 })(window);

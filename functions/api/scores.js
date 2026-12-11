@@ -1,7 +1,9 @@
 // Cloudflare Pages Function: Global Leaderboard API for "Runter vom Gras!" (Endloswiese)
 // D1 binding expected on env.DB
 
-const LEADERBOARD_LIMIT = 10;
+const DEFAULT_TOP_LIMIT = 10;
+const FULL_PAGE_LIMIT = 50;
+const MAX_LIMIT = 100;
 const NAME_MIN_LEN = 3;
 const NAME_MAX_LEN = 12;
 const SAFE_NAME_RE = /^[A-Za-z0-9ÄÖÜäöüß _-]+$/;
@@ -77,25 +79,109 @@ function validateSubmission(body) {
   return { ok: true, name, score, durationMs };
 }
 
-async function fetchTopScores(db) {
+function parseIntParam(raw, fallback, minVal, maxVal) {
+  if (raw === null || raw === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n)) return fallback;
+  return Math.min(Math.max(n, minVal), maxVal);
+}
+
+async function fetchScoresWindow(db, limit, offset) {
   const { results } = await db
     .prepare(
-      'SELECT id, name, score, duration_ms, created_at FROM scores ORDER BY score DESC, created_at ASC LIMIT ?'
+      'SELECT id, name, score, duration_ms, created_at FROM scores ORDER BY score DESC, created_at ASC, id ASC LIMIT ? OFFSET ?'
     )
-    .bind(LEADERBOARD_LIMIT)
+    .bind(limit, offset)
     .all();
   return Array.isArray(results) ? results : [];
 }
 
+async function fetchTotalCount(db) {
+  const row = await db.prepare('SELECT COUNT(*) AS total FROM scores').first();
+  return row && typeof row.total === 'number' ? row.total : 0;
+}
+
 export async function onRequestGet(context) {
-  const { env } = context;
+  const { request, env } = context;
   if (!env || !env.DB) {
     return jsonResponse({ ok: false, error: 'D1 binding DB is not configured.' }, 503);
   }
 
   try {
-    const scores = await fetchTopScores(env.DB);
-    return jsonResponse({ ok: true, scores }, 200);
+    const url = new URL(request.url);
+    const params = url.searchParams;
+    const hasWindowParams =
+      params.has('limit') ||
+      params.has('offset') ||
+      params.has('around_id') ||
+      params.has('around_score');
+
+    if (!hasWindowParams) {
+      const scores = await fetchScoresWindow(env.DB, DEFAULT_TOP_LIMIT, 0);
+      return jsonResponse({ ok: true, scores }, 200);
+    }
+
+    const limit = parseIntParam(params.get('limit'), FULL_PAGE_LIMIT, 1, MAX_LIMIT);
+    let offset = parseIntParam(params.get('offset'), 0, 0, 10000000);
+    let targetRank = null;
+    let highlightId = null;
+
+    const total = await fetchTotalCount(env.DB);
+
+    const aroundIdRaw = params.get('around_id');
+    const aroundScoreRaw = params.get('around_score');
+
+    if (aroundIdRaw !== null && aroundIdRaw !== '') {
+      const aroundId = parseIntParam(aroundIdRaw, 0, 1, Number.MAX_SAFE_INTEGER);
+      if (aroundId > 0) {
+        const entry = await env.DB.prepare(
+          'SELECT id, score, created_at FROM scores WHERE id = ?'
+        )
+          .bind(aroundId)
+          .first();
+        if (entry) {
+          const rankRow = await env.DB.prepare(
+            'SELECT COUNT(*) + 1 AS rank FROM scores WHERE score > ? OR (score = ? AND (created_at < ? OR (created_at = ? AND id < ?)))'
+          )
+            .bind(entry.score, entry.score, entry.created_at, entry.created_at, entry.id)
+            .first();
+          targetRank = rankRow && typeof rankRow.rank === 'number' ? rankRow.rank : 1;
+          highlightId = entry.id;
+          offset = Math.max(0, targetRank - 1 - Math.floor(limit / 2));
+        }
+      }
+    }
+
+    if (targetRank === null && aroundScoreRaw !== null && aroundScoreRaw !== '') {
+      const aroundScore = parseIntParam(aroundScoreRaw, -1, 0, MAX_PLAUSIBLE_SCORE);
+      if (aroundScore >= 0) {
+        const rankRow = await env.DB.prepare(
+          'SELECT COUNT(*) + 1 AS rank FROM scores WHERE score > ?'
+        )
+          .bind(aroundScore)
+          .first();
+        targetRank = rankRow && typeof rankRow.rank === 'number' ? rankRow.rank : 1;
+        offset = Math.max(0, targetRank - 1 - Math.floor(limit / 2));
+      }
+    }
+
+    if (total > 0 && offset >= total) {
+      offset = Math.max(0, total - limit);
+    }
+
+    const scores = await fetchScoresWindow(env.DB, limit, offset);
+    return jsonResponse(
+      {
+        ok: true,
+        scores,
+        total,
+        offset,
+        limit,
+        targetRank,
+        highlightId
+      },
+      200
+    );
   } catch (err) {
     return jsonResponse({ ok: false, error: 'Datenbankabfrage fehlgeschlagen.' }, 500);
   }
@@ -132,7 +218,7 @@ export async function onRequestPost(context) {
       .bind(check.score)
       .first();
 
-    const scores = await fetchTopScores(env.DB);
+    const scores = await fetchScoresWindow(env.DB, DEFAULT_TOP_LIMIT, 0);
     const insertedId =
       insertRes && insertRes.meta && typeof insertRes.meta.last_row_id === 'number'
         ? insertRes.meta.last_row_id

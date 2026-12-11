@@ -33,7 +33,8 @@
   const overlayGameOver = document.getElementById('overlay-gameover');
   const overlayVictory = document.getElementById('overlay-victory');
 
-  const btnMenu = document.getElementById('btn-menu');
+  const btnHudSettings = document.getElementById('btn-hud-settings');
+  const btnMenuSettings = document.getElementById('btn-menu-settings');
   const btnMute = document.getElementById('btn-mute');
   const btnMenuMute = document.getElementById('btn-menu-mute');
   const btnRetry = document.getElementById('btn-retry');
@@ -42,9 +43,32 @@
   const btnWinRetry = document.getElementById('btn-win-retry');
   const btnWinMenu = document.getElementById('btn-win-menu');
 
+  const overlaySettings = document.getElementById('overlay-settings');
+  const settingsContextBadge = document.getElementById('settings-context-badge');
+  const settingsGameActions = document.getElementById('settings-game-actions');
+  const btnSettingsX = document.getElementById('btn-settings-x');
+  const btnSettingsResume = document.getElementById('btn-settings-resume');
+  const btnSettingsRestart = document.getElementById('btn-settings-restart');
+  const btnSettingsHome = document.getElementById('btn-settings-home');
+  const settingsSpeedSection = document.getElementById('settings-speed-section');
+  const sliderLevelSpeed = document.getElementById('slider-level-speed');
+  const settingsSpeedVal = document.getElementById('settings-speed-val');
+  const settingsMenuFooter = document.getElementById('settings-menu-footer');
+  const btnSettingsClose = document.getElementById('btn-settings-close');
+
   const toggleDog = document.getElementById('toggle-dog');
   const toggleDogStrict = document.getElementById('toggle-dog-strict');
   const dogStrictRow = document.getElementById('dog-strict-row');
+
+  const overlayLeaderboard = document.getElementById('overlay-leaderboard');
+  const fullLbMeta = document.getElementById('full-lb-meta');
+  const fullLbStatus = document.getElementById('full-lb-status');
+  const btnCloseFullLb = document.getElementById('btn-close-full-lb');
+  const btnFullLbTop = document.getElementById('btn-full-lb-top');
+  const btnFullLbMe = document.getElementById('btn-full-lb-me');
+  const btnFullLbPrev = document.getElementById('btn-full-lb-prev');
+  const fullLbList = document.getElementById('full-lb-list');
+  const btnFullLbNext = document.getElementById('btn-full-lb-next');
 
   const gameoverReasonEl = document.getElementById('gameover-reason');
   const failStatLabel = document.getElementById('fail-stat-label');
@@ -61,6 +85,8 @@
   const btnOpenLevels = document.getElementById('btn-open-levels');
   const btnCloseLevels = document.getElementById('btn-close-levels');
   const menuNameInput = document.getElementById('menu-name-input');
+  const menuLbPanel = document.getElementById('menu-lb-panel');
+  const btnOpenFullLbMenu = document.getElementById('btn-open-full-lb-menu');
   const menuLbStatus = document.getElementById('menu-lb-status');
   const menuLbList = document.getElementById('menu-lb-list');
 
@@ -83,21 +109,27 @@
       endlessBest: 0,
       playerName: '',
       dogEnabled: false,
-      dogStrict: false
+      dogStrict: false,
+      levelSpeed: 100
     },
     storageGet(SAVE_KEY, {})
   );
+  saveData.levelSpeed = clamp(Math.round(Number(saveData.levelSpeed) || 100), 60, 140);
 
   let viewW = 800;
   let viewH = 600;
   let dpr = 1;
 
   let activeMode = 'endless'; // 'endless' or 0..3
-  let screenMode = 'menu'; // 'menu' | 'playing' | 'gameover' | 'victory'
+  let screenMode = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover' | 'victory'
   let menuLevelsOpen = false;
+  let settingsOpen = false;
+  let fullLbOpen = false;
   let gameState = null;
   let gameOverShownAt = 0;
   let pendingScoreRun = null;
+  let lastRunResult = null;
+  let fullLbWindow = { offset: 0, limit: 50, total: 0 };
   let shakeTime = 0;
   let lastFrameMs = performance.now();
 
@@ -189,6 +221,124 @@
     }
   }
 
+  function getLevelSpeedMultiplier(level) {
+    if (!level || level.isEndless) return 1;
+    return clamp((Number(saveData.levelSpeed) || 100) / 100, 0.6, 1.4);
+  }
+
+  function syncSettingsUI() {
+    const inGame = screenMode === 'paused' || screenMode === 'playing';
+    const isLevelsContext = inGame
+      ? Boolean(gameState && gameState.level && !gameState.level.isEndless)
+      : Boolean(menuLevelsOpen);
+
+    if (inGame && gameState && gameState.level) {
+      settingsContextBadge.textContent = gameState.level.name;
+    } else if (menuLevelsOpen) {
+      settingsContextBadge.textContent = 'Level-Modus';
+    } else {
+      settingsContextBadge.textContent = 'Startmenü';
+    }
+
+    settingsGameActions.classList.toggle('hidden', !inGame);
+    settingsMenuFooter.classList.toggle('hidden', inGame);
+    settingsSpeedSection.classList.toggle('hidden', !isLevelsContext);
+
+    const speedPct = clamp(Math.round(Number(saveData.levelSpeed) || 100), 60, 140);
+    sliderLevelSpeed.value = String(speedPct);
+    settingsSpeedVal.textContent = speedPct + '%';
+
+    toggleDog.checked = Boolean(saveData.dogEnabled);
+    toggleDogStrict.checked = Boolean(saveData.dogStrict);
+    dogStrictRow.classList.toggle('hidden', !saveData.dogEnabled);
+  }
+
+  function openSettings() {
+    if (screenMode === 'playing') {
+      screenMode = 'paused';
+    }
+    settingsOpen = true;
+    syncSettingsUI();
+    overlaySettings.classList.remove('hidden');
+  }
+
+  function closeSettings() {
+    if (!settingsOpen) return;
+    settingsOpen = false;
+    overlaySettings.classList.add('hidden');
+    if (screenMode === 'paused') {
+      screenMode = 'playing';
+      lastFrameMs = performance.now();
+    }
+  }
+
+  function loadFullLeaderboardWindow(params, shouldScrollToRun) {
+    fullLbList.textContent = '';
+    const loadingLi = document.createElement('li');
+    loadingLi.className = 'lb-empty';
+    loadingLi.textContent = 'Globale Bestenliste wird geladen…';
+    fullLbList.appendChild(loadingLi);
+    fullLbMeta.textContent = 'Lädt Einträge…';
+    btnFullLbPrev.classList.add('hidden');
+    btnFullLbNext.classList.add('hidden');
+
+    Leaderboard.fetchLeaderboardWindow(params).then(function (win) {
+      if (!fullLbOpen) return;
+      fullLbWindow = {
+        offset: win.offset || 0,
+        limit: win.limit || 50,
+        total: win.total || 0
+      };
+
+      const targetScore =
+        lastRunResult && Number.isInteger(lastRunResult.score) ? lastRunResult.score : null;
+      const scrollEl = Leaderboard.renderFullList(fullLbList, fullLbStatus, fullLbMeta, win, {
+        targetScore,
+        playerName: saveData.playerName
+      });
+
+      const hasPrev = win.ok && fullLbWindow.offset > 0;
+      const hasNext =
+        win.ok && fullLbWindow.offset + (win.scores ? win.scores.length : 0) < fullLbWindow.total;
+      btnFullLbPrev.classList.toggle('hidden', !hasPrev);
+      btnFullLbNext.classList.toggle('hidden', !hasNext);
+
+      if (scrollEl && shouldScrollToRun) {
+        global.requestAnimationFrame(function () {
+          scrollEl.scrollIntoView({ block: 'center' });
+        });
+      } else if (!shouldScrollToRun) {
+        fullLbList.scrollTop = 0;
+      }
+    });
+  }
+
+  function openFullLeaderboard(focusRun) {
+    fullLbOpen = true;
+    overlayLeaderboard.classList.remove('hidden');
+    const canJumpToRun = Boolean(lastRunResult);
+    btnFullLbMe.classList.toggle('hidden', !canJumpToRun);
+
+    if (focusRun && canJumpToRun) {
+      loadFullLeaderboardWindow(
+        {
+          limit: 50,
+          aroundId: lastRunResult.entryId || undefined,
+          aroundScore: lastRunResult.score
+        },
+        true
+      );
+    } else {
+      loadFullLeaderboardWindow({ limit: 50, offset: 0 }, false);
+    }
+  }
+
+  function closeFullLeaderboard() {
+    if (!fullLbOpen) return;
+    fullLbOpen = false;
+    overlayLeaderboard.classList.add('hidden');
+  }
+
   function syncMenuUI() {
     for (let i = 0; i < Levels.COUNT; i++) {
       const badge = document.getElementById('status-lvl-' + i);
@@ -226,7 +376,8 @@
     const previewLevel = Levels.createLevel('endless');
     gameState = Physics.createGameState(previewLevel, {
       dogEnabled: saveData.dogEnabled,
-      dogStrict: false
+      dogStrict: false,
+      levelSpeedMultiplier: 1
     });
     camera.x = previewLevel.start.x + 80;
     camera.y = previewLevel.start.y;
@@ -235,10 +386,17 @@
   function startMode(mode) {
     activeMode = mode;
     pendingScoreRun = null;
+    lastRunResult = null;
+    settingsOpen = false;
+    fullLbOpen = false;
+    overlaySettings.classList.add('hidden');
+    overlayLeaderboard.classList.add('hidden');
+
     const level = Levels.createLevel(mode);
     gameState = Physics.createGameState(level, {
       dogEnabled: saveData.dogEnabled,
-      dogStrict: saveData.dogStrict
+      dogStrict: saveData.dogStrict,
+      levelSpeedMultiplier: getLevelSpeedMultiplier(level)
     });
 
     camera.x = gameState.player.bodyPos.x + 55;
@@ -264,9 +422,13 @@
   function showMenu() {
     screenMode = 'menu';
     pendingScoreRun = null;
+    settingsOpen = false;
+    fullLbOpen = false;
     setMenuLevelsView(false);
     hudEl.classList.add('hidden');
     controlHint.classList.add('hidden');
+    overlaySettings.classList.add('hidden');
+    overlayLeaderboard.classList.add('hidden');
     overlayGameOver.classList.add('hidden');
     overlayVictory.classList.add('hidden');
     overlayMenu.classList.remove('hidden');
@@ -304,6 +466,9 @@
     gameoverSyncMsg.classList.remove('hidden');
 
     Leaderboard.submitScore(check.cleanName, score, durationMs).then(function (res) {
+      if (res.ok && res.entry && res.entry.id && lastRunResult) {
+        lastRunResult.entryId = res.entry.id;
+      }
       if (screenMode !== 'gameover') return;
       if (res.ok) {
         if (pendingScoreRun) {
@@ -332,6 +497,8 @@
     const score = gameState.scoreMeters;
     const durationMs = Math.max(1, Math.round(gameState.elapsed * 1000));
     const prevBest = saveData.endlessBest;
+
+    lastRunResult = isEndless ? { score, entryId: null } : null;
 
     if (isEndless && score > saveData.endlessBest) {
       saveData.endlessBest = score;
@@ -454,6 +621,7 @@
 
   // Tap anywhere on Game Over overlay (except interactive controls/inputs) for instant restart
   overlayGameOver.addEventListener('pointerdown', function (e) {
+    if (screenMode !== 'gameover' || settingsOpen || fullLbOpen) return;
     if (
       e.target.closest('#btn-fail-menu') ||
       e.target.closest('#gameover-name-prompt') ||
@@ -472,6 +640,20 @@
     if (isEditableTarget(e.target)) {
       if (e.code === 'Escape') {
         e.target.blur();
+      }
+      return;
+    }
+
+    if (fullLbOpen) {
+      if (e.code === 'Escape') {
+        closeFullLeaderboard();
+      }
+      return;
+    }
+
+    if (settingsOpen) {
+      if (e.code === 'Escape') {
+        closeSettings();
       }
       return;
     }
@@ -510,11 +692,15 @@
           }
         }
       }
-    } else if (e.code === 'Escape') {
-      if (screenMode === 'menu' && menuLevelsOpen) {
-        setMenuLevelsView(false);
-      } else if (screenMode !== 'menu') {
-        showMenu();
+    } else if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (screenMode === 'playing') {
+        openSettings();
+      } else if (e.code === 'Escape') {
+        if (screenMode === 'menu' && menuLevelsOpen) {
+          setMenuLevelsView(false);
+        } else if (screenMode !== 'menu') {
+          showMenu();
+        }
       }
     }
   });
@@ -593,6 +779,8 @@
     dogStrictRow.classList.toggle('hidden', !saveData.dogEnabled);
     if (screenMode === 'menu') {
       initPreviewWorld();
+    } else if (gameState) {
+      Physics.setDogOptions(gameState, saveData.dogEnabled, saveData.dogStrict);
     }
   });
 
@@ -601,6 +789,19 @@
     Audio.playClick();
     saveData.dogStrict = toggleDogStrict.checked;
     persistSave();
+    if (gameState && screenMode !== 'menu') {
+      Physics.setDogOptions(gameState, saveData.dogEnabled, saveData.dogStrict);
+    }
+  });
+
+  sliderLevelSpeed.addEventListener('input', function () {
+    const val = clamp(Math.round(Number(sliderLevelSpeed.value) || 100), 60, 140);
+    saveData.levelSpeed = val;
+    settingsSpeedVal.textContent = val + '%';
+    persistSave();
+    if (gameState && gameState.level && !gameState.level.isEndless) {
+      Physics.setLevelSpeedMultiplier(gameState, val / 100);
+    }
   });
 
   btnMute.addEventListener('click', function () {
@@ -613,9 +814,121 @@
     syncMuteUI();
   });
 
-  btnMenu.addEventListener('click', function () {
+  btnHudSettings.addEventListener('click', function () {
+    Audio.unlock();
+    Audio.playClick();
+    openSettings();
+  });
+
+  btnMenuSettings.addEventListener('click', function () {
+    Audio.unlock();
+    Audio.playClick();
+    openSettings();
+  });
+
+  btnSettingsX.addEventListener('click', function () {
+    Audio.playClick();
+    closeSettings();
+  });
+
+  btnSettingsClose.addEventListener('click', function () {
+    Audio.playClick();
+    closeSettings();
+  });
+
+  btnSettingsResume.addEventListener('click', function () {
+    Audio.unlock();
+    Audio.playClick();
+    closeSettings();
+  });
+
+  btnSettingsRestart.addEventListener('click', function () {
+    Audio.unlock();
+    Audio.playClick();
+    startMode(activeMode);
+  });
+
+  btnSettingsHome.addEventListener('click', function () {
     Audio.playClick();
     showMenu();
+  });
+
+  overlaySettings.addEventListener('click', function (e) {
+    if (e.target === overlaySettings) {
+      closeSettings();
+    }
+  });
+
+  menuLbPanel.addEventListener('click', function (e) {
+    if (e.target.closest('input, label') && !e.target.closest('#btn-open-full-lb-menu')) {
+      return;
+    }
+    Audio.unlock();
+    Audio.playClick();
+    openFullLeaderboard(Boolean(lastRunResult));
+  });
+
+  btnOpenFullLbMenu.addEventListener('click', function (e) {
+    e.stopPropagation();
+    Audio.unlock();
+    Audio.playClick();
+    openFullLeaderboard(Boolean(lastRunResult));
+  });
+
+  gameoverLbPanel.addEventListener('click', function () {
+    Audio.unlock();
+    Audio.playClick();
+    openFullLeaderboard(true);
+  });
+
+  gameoverLbPanel.addEventListener('keydown', function (e) {
+    if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      Audio.unlock();
+      Audio.playClick();
+      openFullLeaderboard(true);
+    }
+  });
+
+  btnCloseFullLb.addEventListener('click', function () {
+    Audio.playClick();
+    closeFullLeaderboard();
+  });
+
+  overlayLeaderboard.addEventListener('click', function (e) {
+    if (e.target === overlayLeaderboard) {
+      closeFullLeaderboard();
+    }
+  });
+
+  btnFullLbTop.addEventListener('click', function () {
+    Audio.playClick();
+    loadFullLeaderboardWindow({ limit: 50, offset: 0 }, false);
+  });
+
+  btnFullLbMe.addEventListener('click', function () {
+    if (!lastRunResult) return;
+    Audio.playClick();
+    loadFullLeaderboardWindow(
+      {
+        limit: 50,
+        aroundId: lastRunResult.entryId || undefined,
+        aroundScore: lastRunResult.score
+      },
+      true
+    );
+  });
+
+  btnFullLbPrev.addEventListener('click', function () {
+    Audio.playClick();
+    const prevOffset = Math.max(0, fullLbWindow.offset - fullLbWindow.limit);
+    loadFullLeaderboardWindow({ limit: fullLbWindow.limit, offset: prevOffset }, false);
+  });
+
+  btnFullLbNext.addEventListener('click', function () {
+    Audio.playClick();
+    const nextOffset = fullLbWindow.offset + fullLbWindow.limit;
+    loadFullLeaderboardWindow({ limit: fullLbWindow.limit, offset: nextOffset }, false);
   });
 
   btnRetry.addEventListener('click', function (e) {
@@ -666,7 +979,7 @@
         p.swingFoot.y = p.pivotFoot.y + Math.sin(p.angle) * p.strideRadius;
         p.bodyPos.x = (p.pivotFoot.x + p.swingFoot.x) * 0.5;
         p.bodyPos.y = (p.pivotFoot.y + p.swingFoot.y) * 0.5;
-      } else {
+      } else if (screenMode !== 'paused') {
         Physics.stepPhysics(gameState, dt, {
           onFail: handleFailImpact,
           onGameOver: showGameOver,

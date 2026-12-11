@@ -13,9 +13,11 @@
     <!-- In-Game HUD -->
     <header id="hud" class="hud hidden" aria-live="polite">
       <div class="hud-left">
-        <button id="btn-menu" class="cartoon-btn icon-btn" type="button" aria-label="Zurück zum Menü" title="Menü">
+        <button id="btn-hud-settings" class="cartoon-btn icon-btn" type="button" aria-label="Einstellungen &amp; Pause" title="Einstellungen &amp; Pause">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-            <path d="M4 11L12 4L20 11V20H14.5V14.5H9.5V20H4V11Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="3.4" fill="none" stroke="currentColor" stroke-width="2.4"/>
+            <path d="M12 2.7V5.1M12 18.9V21.3M2.7 12H5.1M18.9 12H21.3M5.4 5.4L7.1 7.1M16.9 16.9L18.6 18.6M18.6 5.4L16.9 7.1M7.1 16.9L5.4 18.6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/>
           </svg>
         </button>
         <div class="hud-badge level-badge">
@@ -67,6 +69,13 @@
     <!-- Start / Menu Overlay -->
     <section id="overlay-menu" class="overlay-screen" role="dialog" aria-modal="true" aria-labelledby="game-title">
       <div class="menu-topbar">
+        <button id="btn-menu-settings" class="cartoon-btn icon-btn" type="button" aria-label="Einstellungen" title="Einstellungen">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.4" fill="none" stroke="currentColor" stroke-width="2.4"/>
+            <path d="M12 2.7V5.1M12 18.9V21.3M2.7 12H5.1M18.9 12H21.3M5.4 5.4L7.1 7.1M16.9 16.9L18.6 18.6M18.6 5.4L16.9 7.1M7.1 16.9L5.4 18.6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          </svg>
+        </button>
         <button id="btn-menu-mute" class="cartoon-btn icon-btn" type="button" aria-label="Ton stummschalten" aria-pressed="false" title="Ton an/aus">
           <svg class="sound-on-svg" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
             <path d="M4 9.5H8.5L14 4.5V19.5L8.5 14.5H4V9.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
@@ -97,7 +106,7 @@
             </span>
           </button>
 
-          <section class="leaderboard-panel" aria-label="Endloswiese Bestenliste">
+          <section id="menu-lb-panel" class="leaderboard-panel leaderboard-panel-clickable" aria-label="Endloswiese Bestenliste – Klicken für komplette Liste">
             <div class="lb-toolbar">
               <label class="name-field-wrap" for="menu-name-input">
                 <span class="sr-only">Spielername (3 bis 12 Zeichen)</span>
@@ -105,6 +114,7 @@
               </label>
               <div class="best-chip" id="menu-endless-best">Rekord: 0 m</div>
               <span id="menu-lb-status" class="lb-pill">Lädt…</span>
+              <button id="btn-open-full-lb-menu" class="lb-all-btn" type="button" title="Komplette Bestenliste öffnen">Alle ↗</button>
             </div>
             <ol id="menu-lb-list" class="lb-list"></ol>
           </section>
@@ -112,7 +122,7 @@
           <div class="menu-secondary-bar">
             <button id="btn-open-levels" class="cartoon-btn secondary-btn compact-menu-btn" type="button">
               <span>🗺️ Level-Modus</span>
-              <small id="menu-levels-summary">(4 Levels &amp; Hund)</small>
+              <small id="menu-levels-summary">(4 handgebaute Levels)</small>
             </button>
           </div>
         </div>
@@ -161,25 +171,6 @@
             </button>
           </div>
 
-          <div class="bonus-panel">
-            <label class="toggle-row" for="toggle-dog">
-              <input id="toggle-dog" type="checkbox">
-              <span class="toggle-box" aria-hidden="true"></span>
-              <span class="toggle-copy">
-                <strong>Hund-Modus</strong>
-                <small>Wackel-Dackel an elastischer Leine</small>
-              </span>
-            </label>
-
-            <label id="dog-strict-row" class="toggle-row sub-toggle hidden" for="toggle-dog-strict">
-              <input id="toggle-dog-strict" type="checkbox">
-              <span class="toggle-box" aria-hidden="true"></span>
-              <span class="toggle-copy">
-                <strong>Strenge Leine (Profi)</strong>
-                <small>Auch der Hund darf nicht auf die Wiese!</small>
-              </span>
-            </label>
-          </div>
         </div>
       </div>
     </section>
@@ -212,10 +203,13 @@
         </div>
         <p id="gameover-sync-msg" class="sync-status hidden"></p>
 
-        <section id="gameover-lb-panel" class="leaderboard-panel leaderboard-panel-compact hidden" aria-label="Top 10 Endloswiese">
+        <section id="gameover-lb-panel" class="leaderboard-panel leaderboard-panel-compact leaderboard-panel-clickable hidden" role="button" tabindex="0" aria-label="Top 10 Endloswiese – Klicken für komplette Bestenliste">
           <div class="lb-head-row">
             <strong>Top 10 Endloswiese</strong>
-            <span id="gameover-lb-status" class="lb-pill">Global Top 10</span>
+            <div class="lb-head-pills">
+              <span id="gameover-lb-status" class="lb-pill">Global Top 10</span>
+              <span class="lb-all-btn">Alle ↗</span>
+            </div>
           </div>
           <ol id="gameover-lb-list" class="lb-list lb-list-compact"></ol>
         </section>
@@ -247,6 +241,82 @@
           <button id="btn-win-retry" class="cartoon-btn secondary-btn" type="button">Nochmal</button>
           <button id="btn-win-menu" class="cartoon-btn secondary-btn" type="button">Menü</button>
         </div>
+      </div>
+    </section>
+    <!-- Settings & Pause Overlay -->
+    <section id="overlay-settings" class="overlay-screen overlay-compact hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="cartoon-card settings-card">
+        <div class="settings-header">
+          <div>
+            <h2 id="settings-title" class="subview-title">⚙️ Einstellungen</h2>
+            <span id="settings-context-badge" class="lb-pill">Endloswiese</span>
+          </div>
+          <button id="btn-settings-x" class="cartoon-btn icon-btn settings-close-x" type="button" aria-label="Schließen">✕</button>
+        </div>
+
+        <div id="settings-game-actions" class="settings-actions-grid hidden">
+          <button id="btn-settings-resume" class="cartoon-btn primary-btn" type="button">▶ Weiterspielen</button>
+          <button id="btn-settings-restart" class="cartoon-btn secondary-btn" type="button">↻ Neustart</button>
+          <button id="btn-settings-home" class="cartoon-btn secondary-btn" type="button">🏠 Zum Startbildschirm</button>
+        </div>
+
+        <div id="settings-speed-section" class="settings-box hidden">
+          <div class="settings-slider-head">
+            <label for="slider-level-speed"><strong>Tempo in Levels</strong></label>
+            <span id="settings-speed-val" class="best-chip">100%</span>
+          </div>
+          <input id="slider-level-speed" class="cartoon-range" type="range" min="60" max="140" step="5" value="100" aria-label="Geschwindigkeit in Levels">
+          <small class="settings-hint">Nur für handgebaute Levels 1–4 (Endloswiese bleibt für alle identisch).</small>
+        </div>
+
+        <div id="settings-dog-section" class="bonus-panel">
+          <label class="toggle-row" for="toggle-dog">
+            <input id="toggle-dog" type="checkbox">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-copy">
+              <strong>Hund-Modus</strong>
+              <small>Wackel-Dackel an elastischer Leine</small>
+            </span>
+          </label>
+
+          <label id="dog-strict-row" class="toggle-row sub-toggle hidden" for="toggle-dog-strict">
+            <input id="toggle-dog-strict" type="checkbox">
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-copy">
+              <strong>Strenge Leine (Profi)</strong>
+              <small>Auch der Hund darf nicht auf die Wiese!</small>
+            </span>
+          </label>
+        </div>
+
+        <div id="settings-menu-footer" class="settings-footer hidden">
+          <button id="btn-settings-close" class="cartoon-btn primary-btn" type="button">Fertig</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full Global Leaderboard Modal -->
+    <section id="overlay-leaderboard" class="overlay-screen overlay-compact hidden" role="dialog" aria-modal="true" aria-labelledby="full-lb-title">
+      <div class="cartoon-card full-lb-card">
+        <div class="settings-header">
+          <div>
+            <h2 id="full-lb-title" class="subview-title">🏆 Globale Bestenliste</h2>
+            <p id="full-lb-meta" class="full-lb-meta">Lädt Einträge…</p>
+          </div>
+          <div class="lb-head-pills">
+            <span id="full-lb-status" class="lb-pill">Lädt…</span>
+            <button id="btn-close-full-lb" class="cartoon-btn icon-btn settings-close-x" type="button" aria-label="Bestenliste schließen">✕</button>
+          </div>
+        </div>
+
+        <div class="lb-nav-row">
+          <button id="btn-full-lb-top" class="cartoon-btn secondary-btn lb-nav-btn" type="button">↑ Top 50</button>
+          <button id="btn-full-lb-me" class="cartoon-btn primary-btn lb-nav-btn hidden" type="button">🎯 Mein Lauf</button>
+        </div>
+
+        <button id="btn-full-lb-prev" class="cartoon-btn secondary-btn lb-page-btn hidden" type="button">▲ Vorherige 50</button>
+        <ol id="full-lb-list" class="lb-list full-lb-list"></ol>
+        <button id="btn-full-lb-next" class="cartoon-btn secondary-btn lb-page-btn hidden" type="button">▼ Nächste 50</button>
       </div>
     </section>
   </main>

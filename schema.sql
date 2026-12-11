@@ -7,5 +7,8 @@ CREATE TABLE IF NOT EXISTS scores (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Index on score DESC so Top-N leaderboard queries only scan the top rows
+-- Index on score DESC for Top-N leaderboard queries
 CREATE INDEX IF NOT EXISTS idx_scores_score_desc ON scores(score DESC);
+
+-- Composite index for fast deterministic windowed pagination & rank lookups
+CREATE INDEX IF NOT EXISTS idx_scores_rank ON scores(score DESC, created_at ASC, id ASC);

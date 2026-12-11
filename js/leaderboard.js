@@ -82,6 +82,46 @@
     return { ok: false, scores: state.scores, offline: true };
   }
 
+  async function fetchLeaderboardWindow(params) {
+    const opts = params || {};
+    const limit = Math.max(10, Math.min(100, Math.round(opts.limit || 50)));
+    const qs = ['limit=' + encodeURIComponent(limit)];
+
+    if (Number.isInteger(opts.aroundId) && opts.aroundId > 0) {
+      qs.push('around_id=' + encodeURIComponent(opts.aroundId));
+    } else if (Number.isInteger(opts.aroundScore) && opts.aroundScore >= 0) {
+      qs.push('around_score=' + encodeURIComponent(opts.aroundScore));
+    } else if (Number.isInteger(opts.offset) && opts.offset >= 0) {
+      qs.push('offset=' + encodeURIComponent(opts.offset));
+    }
+
+    const res = await requestJson(API_URL + '?' + qs.join('&'), { method: 'GET' }, 5000);
+    if (res.ok && res.data && Array.isArray(res.data.scores)) {
+      state.status = 'online';
+      return {
+        ok: true,
+        offline: false,
+        scores: res.data.scores,
+        total: Number(res.data.total || 0),
+        offset: Number(res.data.offset || 0),
+        limit: Number(res.data.limit || limit),
+        targetRank: Number.isInteger(res.data.targetRank) ? res.data.targetRank : null,
+        highlightId: Number.isInteger(res.data.highlightId) ? res.data.highlightId : null
+      };
+    }
+
+    return {
+      ok: false,
+      offline: true,
+      scores: [],
+      total: 0,
+      offset: 0,
+      limit,
+      targetRank: null,
+      highlightId: null
+    };
+  }
+
   function qualifiesForSubmit(score, prevLocalBest) {
     if (!Number.isInteger(score) || score <= 0) return false;
     if (score > prevLocalBest) return true;
@@ -178,6 +218,41 @@
     return { text: 'Los geht’s – hol dir deinen ersten Rekord!', highlight: 'neutral' };
   }
 
+  const MEDALS = ['🥇', '🥈', '🥉'];
+
+  function formatRankLabel(zeroBasedRank) {
+    return zeroBasedRank < 3 ? MEDALS[zeroBasedRank] : '#' + (zeroBasedRank + 1);
+  }
+
+  function buildScoreRow(opts) {
+    const li = document.createElement('li');
+    li.className = 'lb-row' + (opts.extraClass ? ' ' + opts.extraClass : '');
+
+    const rankSpan = document.createElement('span');
+    rankSpan.className = 'lb-rank';
+    rankSpan.textContent = opts.rankText;
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'lb-name';
+    nameSpan.textContent = opts.nameText;
+
+    if (opts.tagText) {
+      const tag = document.createElement('span');
+      tag.className = 'lb-row-tag';
+      tag.textContent = opts.tagText;
+      nameSpan.appendChild(tag);
+    }
+
+    const scoreSpan = document.createElement('span');
+    scoreSpan.className = 'lb-score';
+    scoreSpan.textContent = opts.scoreText;
+
+    li.appendChild(rankSpan);
+    li.appendChild(nameSpan);
+    li.appendChild(scoreSpan);
+    return li;
+  }
+
   function renderList(listEl, statusBadgeEl, options) {
     if (!listEl) return;
     const opts = options || {};
@@ -220,38 +295,141 @@
       return;
     }
 
-    const medals = ['🥇', '🥈', '🥉'];
     const cleanPlayer = sanitizeName(opts.highlightName || '').toLowerCase();
 
     for (let i = 0; i < scores.length; i++) {
       const entry = scores[i];
-      const li = document.createElement('li');
-      li.className = 'lb-row';
-      if (
-        cleanPlayer &&
+      const isMe =
+        Boolean(cleanPlayer) &&
         entry.name.toLowerCase() === cleanPlayer &&
-        (opts.highlightScore === undefined || entry.score === opts.highlightScore)
-      ) {
-        li.classList.add('lb-row-me');
+        (opts.highlightScore === undefined || entry.score === opts.highlightScore);
+
+      listEl.appendChild(
+        buildScoreRow({
+          rankText: formatRankLabel(i),
+          nameText: entry.name,
+          scoreText: entry.score + ' m',
+          extraClass: isMe ? 'lb-row-me' : ''
+        })
+      );
+    }
+  }
+
+  function renderFullList(listEl, statusBadgeEl, metaEl, windowData, options) {
+    if (!listEl) return null;
+    const opts = options || {};
+    listEl.textContent = '';
+
+    if (!windowData || !windowData.ok) {
+      if (statusBadgeEl) {
+        statusBadgeEl.textContent = 'Offline';
+        statusBadgeEl.className = 'lb-pill lb-offline';
+      }
+      if (metaEl) {
+        metaEl.textContent = 'Globale Bestenliste momentan nicht erreichbar.';
+      }
+      const li = document.createElement('li');
+      li.className = 'lb-empty';
+      li.textContent = 'Keine Verbindung zur globalen Datenbank.';
+      listEl.appendChild(li);
+      return null;
+    }
+
+    const scores = windowData.scores || [];
+    const total = windowData.total || 0;
+    const offset = windowData.offset || 0;
+    const highlightId = windowData.highlightId;
+    const targetRank = windowData.targetRank;
+    const targetScore = Number.isInteger(opts.targetScore) ? opts.targetScore : null;
+    const cleanPlayer = sanitizeName(opts.playerName || '');
+
+    if (statusBadgeEl) {
+      statusBadgeEl.textContent = total + ' Einträge';
+      statusBadgeEl.className = 'lb-pill lb-online';
+    }
+
+    if (metaEl) {
+      if (total === 0) {
+        metaEl.textContent = 'Noch keine Einträge vorhanden.';
+      } else {
+        const startPos = offset + 1;
+        const endPos = offset + scores.length;
+        const base = 'Plätze ' + startPos + '–' + endPos + ' von ' + total;
+        metaEl.textContent = targetRank
+          ? base + ' · Dein Lauf: Platz #' + targetRank
+          : base;
+      }
+    }
+
+    const showVirtualMarker =
+      !highlightId && targetRank !== null && targetScore !== null && targetScore >= 0;
+
+    if (scores.length === 0) {
+      if (showVirtualMarker) {
+        const marker = buildScoreRow({
+          rankText: formatRankLabel(Math.max(0, targetRank - 1)),
+          nameText: cleanPlayer || 'Dein Lauf',
+          scoreText: targetScore + ' m',
+          extraClass: 'lb-row-marker',
+          tagText: 'Dein Lauf'
+        });
+        listEl.appendChild(marker);
+        return marker;
+      }
+      const empty = document.createElement('li');
+      empty.className = 'lb-empty';
+      empty.textContent = 'Noch keine globalen Einträge.';
+      listEl.appendChild(empty);
+      return null;
+    }
+
+    let scrollTarget = null;
+    let markerInserted = false;
+
+    for (let i = 0; i < scores.length; i++) {
+      const entry = scores[i];
+      const rank1 = offset + i + 1;
+
+      if (showVirtualMarker && !markerInserted && rank1 >= targetRank) {
+        const marker = buildScoreRow({
+          rankText: formatRankLabel(targetRank - 1),
+          nameText: cleanPlayer || 'Dein Lauf',
+          scoreText: targetScore + ' m',
+          extraClass: 'lb-row-marker',
+          tagText: 'Dein Lauf'
+        });
+        listEl.appendChild(marker);
+        scrollTarget = marker;
+        markerInserted = true;
       }
 
-      const rankSpan = document.createElement('span');
-      rankSpan.className = 'lb-rank';
-      rankSpan.textContent = i < 3 ? medals[i] : '#' + (i + 1);
-
-      const nameSpan = document.createElement('span');
-      nameSpan.className = 'lb-name';
-      nameSpan.textContent = entry.name;
-
-      const scoreSpan = document.createElement('span');
-      scoreSpan.className = 'lb-score';
-      scoreSpan.textContent = entry.score + ' m';
-
-      li.appendChild(rankSpan);
-      li.appendChild(nameSpan);
-      li.appendChild(scoreSpan);
-      listEl.appendChild(li);
+      const isSubmittedRun = Boolean(highlightId && entry.id === highlightId);
+      const row = buildScoreRow({
+        rankText: formatRankLabel(rank1 - 1),
+        nameText: entry.name,
+        scoreText: entry.score + ' m',
+        extraClass: isSubmittedRun ? 'lb-row-me' : '',
+        tagText: isSubmittedRun ? 'Dein Lauf' : ''
+      });
+      if (isSubmittedRun) {
+        scrollTarget = row;
+      }
+      listEl.appendChild(row);
     }
+
+    if (showVirtualMarker && !markerInserted) {
+      const marker = buildScoreRow({
+        rankText: formatRankLabel(targetRank - 1),
+        nameText: cleanPlayer || 'Dein Lauf',
+        scoreText: targetScore + ' m',
+        extraClass: 'lb-row-marker',
+        tagText: 'Dein Lauf'
+      });
+      listEl.appendChild(marker);
+      scrollTarget = marker;
+    }
+
+    return scrollTarget;
   }
 
   DrehGame.Leaderboard = {
@@ -261,9 +439,11 @@
     sanitizeName,
     validateName,
     fetchTopScores,
+    fetchLeaderboardWindow,
     qualifiesForSubmit,
     submitScore,
     computeNextRankGap,
-    renderList
+    renderList,
+    renderFullList
   };
 })(window);
