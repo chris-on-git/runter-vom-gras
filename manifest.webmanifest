@@ -1,0 +1,22 @@
+{
+  "name": "Runter vom Gras!",
+  "short_name": "Runter vom Gras",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#3BA944",
+  "theme_color": "#3BA944",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
